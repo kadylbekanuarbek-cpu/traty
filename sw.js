@@ -1,8 +1,10 @@
 // Service worker «Траты» (шаг 11): приложение работает без интернета.
 // Стратегия «сначала сеть»: есть интернет — берём свежие файлы и обновляем кэш,
 // нет интернета (или ответ дольше 3 с) — отдаём из кэша.
+// cache: 'no-cache' — всегда спрашиваем сервер, не изменился ли файл
+// (иначе браузер до 10 минут отдаёт старую копию GitHub Pages).
 // При изменении списка файлов увеличить версию — старый кэш удалится.
-const CACHE = 'traty-v1';
+const CACHE = 'traty-v2';
 const ASSETS = [
   './',
   './index.html',
@@ -46,7 +48,7 @@ self.addEventListener('fetch', event => {
     const finish = resp => { if (!done) { done = true; resolve(resp); } };
     const timer = setTimeout(() => finish(fromCache(request)), NETWORK_TIMEOUT);
 
-    fetch(request).then(resp => {
+    fetch(request.url, { cache: 'no-cache' }).then(resp => {
       clearTimeout(timer);
       if (resp.ok) {
         const copy = resp.clone();
