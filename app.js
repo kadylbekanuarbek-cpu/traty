@@ -36,15 +36,17 @@ const BANKS = {
   kaspi:   { name: 'Kaspi',   color: '#F14635' },
   halyk:   { name: 'Halyk',   color: '#00805F' },
   freedom: { name: 'Freedom', color: '#5DB64A' },
-  other:   { name: 'Другой',  color: '#3A3A3C' }
+  other:   { name: 'Другой',  color: '#3A3A3C' },
+  cash:    { name: 'Наличные', color: '#4A5D23' }   // счёт без номера и срока, только один активный
 };
+const isCash = card => card.bank === 'cash';
 
 function addCard({ name, bank, number, expiry, color, initialBalance }) {
   const card = {
     id: crypto.randomUUID(),
     name,
     bank,                      // ключ из BANKS
-    number,                    // СТРОКА из 16 цифр, без пробелов
+    number,                    // СТРОКА из 16 цифр, без пробелов ('' у наличных)
     expiry,                    // 'ММ/ГГ' или ''
     color,
     initialBalance,            // в тиынах
@@ -107,9 +109,10 @@ function fillCardElement(el, card, showFullNumber = false) {
     <div class="card-expiry"></div>`;
 
   el.querySelector('.card-name').textContent = card.name;
-  el.querySelector('.card-bank').textContent = card.bank ? BANKS[card.bank].name : '';
+  // У наличных вместо банка и номера — значок 💵
+  el.querySelector('.card-bank').textContent = card.bank && !isCash(card) ? BANKS[card.bank].name : '';
 
-  let numberText = '';
+  let numberText = isCash(card) ? '💵' : '';
   if (card.number) {
     numberText = showFullNumber ? groupDigits(card.number) : '•••• ' + card.number.slice(-4);
   }
@@ -304,9 +307,17 @@ function openSheet(cardId = null) {
   document.getElementById('f-balance').hidden = isEdit;   // начальный баланс не редактируем
   document.getElementById('edit-actions').hidden = !isEdit;
 
-  if (isEdit) fillCardForm(data.cards.find(c => c.id === cardId));
-
-  showSheet('card', isEdit ? 'Настройки карты' : 'Новый счёт');
+  let title = 'Новый счёт';
+  if (isEdit) {
+    const card = data.cards.find(c => c.id === cardId);
+    fillCardForm(card);
+    // Карту нельзя превратить в наличные и наоборот — иначе потеряется номер
+    document.querySelectorAll('#f-bank .chip').forEach(btn =>
+      btn.hidden = (btn.dataset.bank === 'cash') !== isCash(card));
+    document.getElementById('copy-number').hidden = isCash(card);
+    title = isCash(card) ? 'Настройки счёта' : 'Настройки карты';
+  }
+  showSheet('card', title);
 }
 
 function closeSheet() {
@@ -427,6 +438,12 @@ function selectBank(key) {
   document.querySelectorAll('#f-bank .chip').forEach(btn =>
     btn.classList.toggle('active', btn.dataset.bank === key));
   if (!colorTouched) document.getElementById('f-color').value = BANKS[key].color;
+  // Наличные: без номера и срока, название по умолчанию «Наличные»
+  const cash = key === 'cash';
+  document.getElementById('f-number').hidden = cash;
+  document.getElementById('f-expiry').hidden = cash;
+  const nameField = document.getElementById('f-name');
+  if (cash && !nameField.value.trim()) nameField.value = BANKS.cash.name;
   updatePreview();
 }
 
@@ -435,8 +452,8 @@ function readCardForm() {
   return {
     name: document.getElementById('f-name').value.trim(),
     bank: formBank,
-    number: document.getElementById('f-number').value.replace(/\D/g, ''),
-    expiry: document.getElementById('f-expiry').value,
+    number: formBank === 'cash' ? '' : document.getElementById('f-number').value.replace(/\D/g, ''),
+    expiry: formBank === 'cash' ? '' : document.getElementById('f-expiry').value,
     color: document.getElementById('f-color').value,
     initialBalance: parseTenge(document.getElementById('f-balance').value)
   };
@@ -451,7 +468,13 @@ function resetCardForm() {
   document.getElementById('card-form').reset();
   formBank = null;
   colorTouched = false;
-  document.querySelectorAll('#f-bank .chip').forEach(btn => btn.classList.remove('active'));
+  document.querySelectorAll('#f-bank .chip').forEach(btn => {
+    btn.classList.remove('active');
+    btn.hidden = false;
+  });
+  document.getElementById('f-number').hidden = false;
+  document.getElementById('f-expiry').hidden = false;
+  document.getElementById('copy-number').hidden = false;
   document.getElementById('f-color').value = BANKS.other.color;
   document.getElementById('form-error').textContent = '';
   updatePreview();
@@ -522,6 +545,11 @@ function formatExpiryInput(event) {
 function validateCard(card) {
   if (!card.name) return 'Введите название карты';
   if (!card.bank) return 'Выберите банк';
+  if (isCash(card)) {
+    if (hasActiveCash(editingCardId)) return 'Счёт «Наличные» уже есть';
+    if (card.initialBalance === null) return 'Баланс — только цифры, например 1 500,50';
+    return '';
+  }
   if (card.number.length !== 16) return 'Номер карты — 16 цифр';
   if (!isMaskedUnchanged(card.number) && !isValidCardNumber(card.number))
     return 'В номере карты ошибка — проверьте цифры';
@@ -874,7 +902,17 @@ function renderCategoryList(type) {
 }
 
 // ===== Архив карт =====
+// Есть ли активный счёт наличных (кроме exceptId)
+function hasActiveCash(exceptId = null) {
+  return data.cards.some(c => isCash(c) && !c.archived && c.id !== exceptId);
+}
+
 function restoreCard(id) {
+  const card = data.cards.find(c => c.id === id);
+  if (isCash(card) && hasActiveCash()) {
+    alert('Счёт «Наличные» уже есть. Сначала удалите его, потом восстановите этот.');
+    return;
+  }
   updateCard(id, { archived: false });
   refreshAll();
 }
