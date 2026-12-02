@@ -1,0 +1,299 @@
+body {
+  font-family: -apple-system, sans-serif;
+  background: #000;
+  color: #fff;
+  padding: 20px;
+  /* Как в приложении: текст интерфейса не выделяется и не перетаскивается */
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+input { -webkit-user-select: text; user-select: text; }
+.wallet {
+  position: relative;
+  transition: height 0.4s ease;
+}
+.card {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 200px;
+  border-radius: 16px;
+  padding: 18px;
+  box-sizing: border-box;
+  color: #fff;
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.5);
+  transition: transform 0.4s ease, opacity 0.3s ease;
+  cursor: pointer;
+}
+.card-top { display: flex; justify-content: space-between; align-items: flex-start; }
+.card-name { font-weight: 600; }
+.card-bank { font-size: 13px; opacity: 0.85; margin-top: 2px; }
+/* ⚙️ — только на открытой карте, в правом верхнем углу */
+.card-gear {
+  display: none;
+  position: absolute;
+  top: 12px; right: 12px;
+  width: 38px; height: 38px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(0, 0, 0, 0.25);
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+.card.selected .card-gear { display: block; }
+.card.selected .card-top { padding-right: 44px; }
+[hidden] { display: none !important; }
+.card-number { position: absolute; bottom: 18px; left: 18px; font-size: 18px; letter-spacing: 2px; }
+.card-expiry { position: absolute; bottom: 20px; right: 18px; font-size: 14px; opacity: 0.85; }
+/* Живое превью в панели: обычный блок, не в стопке */
+.card-preview {
+  position: relative;
+  margin-top: 16px;
+  cursor: default;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  transition: background 0.3s ease;
+}
+.card-hidden { opacity: 0; pointer-events: none; }
+.balance-label { color: #8e8e93; margin-top: 20px; }
+.balance { font-size: 32px; font-weight: 700; }
+/* Карта-заглушка «Новый счёт» */
+.card-new {
+  background: #1c1c1e;
+  border: 2px dashed #48484a;
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.new-plus {
+  width: 48px; height: 48px;
+  border: 2px dashed #8e8e93;
+  border-radius: 12px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 28px;
+}
+.muted { color: #8e8e93; font-size: 14px; margin-top: 4px; }
+
+/* Тёмный фон под панелью */
+.backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+  z-index: 10;
+}
+.backdrop.open { opacity: 1; pointer-events: auto; }
+
+/* Выезжающая панель */
+.sheet {
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #1c1c1e;
+  border-radius: 24px 24px 0 0;
+  padding: 20px 20px calc(20px + env(safe-area-inset-bottom));
+  box-sizing: border-box;
+  transform: translateY(100%);
+  transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+  z-index: 11;
+}
+.sheet.open { transform: translateY(0); }
+/* «Ручка» сверху панели — подсказка, что её можно стянуть вниз */
+.sheet-grabber {
+  width: 36px; height: 5px;
+  border-radius: 3px;
+  background: #48484a;
+  margin: -8px auto 12px;
+}
+
+.sheet-header { display: flex; justify-content: space-between; align-items: center; }
+.sheet-header h2 { margin: 0; }
+.icon-btn {
+  width: 40px; height: 40px;
+  border-radius: 50%;
+  border: none;
+  background: #2c2c2e;
+  color: #fff;
+  font-size: 18px;
+  cursor: pointer;
+}
+/* Форма */
+.form { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+.field {
+  width: 100%;
+  box-sizing: border-box;
+  background: #2c2c2e;
+  border: none;
+  border-radius: 12px;
+  padding: 14px;
+  color: #fff;
+  font-size: 16px;
+}
+.chips { display: flex; gap: 4px; background: #2c2c2e; padding: 4px; border-radius: 12px; }
+.chip {
+  flex: 1;
+  padding: 10px 0;
+  border: none;
+  border-radius: 9px;
+  background: transparent;
+  color: #8e8e93;
+  font-size: 15px;
+  cursor: pointer;
+}
+.chip.active { background: #fff; color: #000; font-weight: 600; }
+.color-row {
+  display: flex; justify-content: space-between; align-items: center;
+  background: #2c2c2e; padding: 8px 14px; border-radius: 12px;
+}
+.color-row input { width: 44px; height: 32px; border: none; background: none; padding: 0; }
+.form-error { color: #ff453a; min-height: 20px; margin: 0; font-size: 14px; }
+.edit-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.btn-secondary, .btn-danger {
+  background: #2c2c2e; border: none; border-radius: 12px;
+  padding: 14px; font-size: 17px; cursor: pointer;
+}
+.btn-secondary { color: #0a84ff; }
+.btn-danger { color: #ff453a; }
+/* ===== Операции (шаг 4) ===== */
+:root { color-scheme: dark; }   /* тёмные системные выпадашки и календарь */
+body { padding-bottom: calc(160px + env(safe-area-inset-bottom)); } /* низ не прячется под «+» и вкладками */
+.amount-field { font-size: 28px; font-weight: 600; text-align: center; }
+.cat-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat-chip {
+  padding: 8px 14px; border: none; border-radius: 18px;
+  background: #2c2c2e; color: #fff; font-size: 15px; cursor: pointer;
+}
+.cat-chip.active { background: #fff; color: #000; font-weight: 600; }
+.select-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  background: #2c2c2e; padding: 10px 14px; border-radius: 12px; font-size: 16px;
+}
+.select-row select, .select-row input {
+  background: transparent; border: none; color: #fff; font-size: 16px;
+  text-align: right; min-width: 0; max-width: 65%;
+}
+.fab {
+  position: fixed;
+  right: 20px; bottom: calc(76px + env(safe-area-inset-bottom));   /* над панелью вкладок */
+  width: 58px; height: 58px; border-radius: 50%;
+  border: none; background: #30d158; color: #fff;
+  font-size: 32px; line-height: 1; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+  z-index: 5;   /* ниже затемнения (10) и панели (11) */
+}
+.btn-primary:disabled { opacity: 0.4; }
+
+/* ===== Вкладки внизу (шаг 5) ===== */
+.tabbar {
+  position: fixed; left: 0; right: 0; bottom: 0;
+  display: flex;
+  padding-bottom: env(safe-area-inset-bottom);   /* место под полоску «домой» на iPhone */
+  background: rgba(28, 28, 30, 0.94);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  border-top: 1px solid #2c2c2e;
+  z-index: 6;   /* выше «+», ниже затемнения панели */
+}
+.tab-btn {
+  flex: 1; height: 56px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  border: none; background: none; color: #8e8e93; font-size: 11px; cursor: pointer;
+}
+.tab-btn.active { color: #0a84ff; }
+.tab-icon { font-size: 22px; line-height: 1; filter: grayscale(1); opacity: 0.7; }
+.tab-btn.active .tab-icon { filter: none; opacity: 1; }
+
+/* ===== Настройки ===== */
+.section-title { color: #8e8e93; font-size: 13px; text-transform: uppercase; margin: 24px 4px 6px; }
+.list-group { background: #1c1c1e; border-radius: 14px; overflow: hidden; }
+.list-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
+  padding: 8px 8px 8px 14px; min-height: 44px; box-sizing: border-box;
+}
+.list-row + .list-row { border-top: 1px solid #2c2c2e; }
+.list-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row-btn {
+  border: none; background: #2c2c2e; color: #fff; border-radius: 8px;
+  padding: 6px 10px; font-size: 15px; cursor: pointer;
+}
+.row-btn.danger { color: #ff453a; }
+.row-btn.accent { color: #0a84ff; }
+.list-add { color: #0a84ff; cursor: pointer; }
+.status { margin-top: 24px; text-align: center; }
+
+/* ===== Итоги (шаг 6) ===== */
+.month-switch { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.month-switch .icon-btn { font-size: 24px; }
+.month-switch .icon-btn:disabled { opacity: 0.3; }
+.month-title { font-size: 18px; font-weight: 600; }
+.summary-today { background: #1c1c1e; border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; }
+.summary-today:empty { display: none; }
+.summary-totals { display: flex; gap: 10px; margin-bottom: 16px; }
+.total-box { flex: 1; background: #1c1c1e; border-radius: 14px; padding: 12px 14px; }
+.total-value { font-size: 18px; font-weight: 700; margin-top: 4px; }
+.plus { color: #30d158; }
+.donut { position: relative; width: 220px; height: 220px; margin: 20px auto; }
+.donut svg { width: 100%; height: 100%; transform: rotate(-90deg); }   /* старт сверху, по часовой */
+.donut-center {
+  position: absolute; inset: 0;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  text-align: center;
+}
+.donut-total { font-size: 18px; font-weight: 700; }
+.donut-empty { color: #8e8e93; text-align: center; padding: 0 20px; }
+.dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+.chart-sum { white-space: nowrap; font-weight: 600; }
+.chart-pct { color: #8e8e93; width: 44px; text-align: right; font-size: 14px; }
+/* Список операций под открытой картой */
+.op-list { margin-top: 24px; }
+.op-empty { text-align: center; margin-top: 24px; }
+.op-day { color: #8e8e93; font-size: 13px; text-transform: uppercase; margin: 18px 4px 6px; }
+.op-group { background: #1c1c1e; border-radius: 14px; overflow: hidden; }
+.op-row {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px;
+  padding: 12px 14px; cursor: pointer;
+}
+.op-row + .op-row { border-top: 1px solid #2c2c2e; }
+.op-row:active { background: #2c2c2e; }
+.op-text { min-width: 0; }
+.op-title { font-size: 16px; }
+.op-note { color: #8e8e93; font-size: 13px; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.op-note:empty { display: none; }
+.op-amount { font-size: 16px; font-weight: 600; white-space: nowrap; }
+.op-amount.plus { color: #30d158; }
+.btn-primary {
+  background: #0a84ff; color: #fff; border: none; border-radius: 12px;
+  padding: 14px; font-size: 17px; font-weight: 600; cursor: pointer;
+}
+/* ===== Лимит бюджета (шаг 7) ===== */
+.limit-block { background: #1c1c1e; border-radius: 14px; padding: 12px 14px; margin-bottom: 16px; }
+.limit-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.limit-bar { height: 10px; background: #2c2c2e; border-radius: 5px; overflow: hidden; margin: 10px 0 8px; }
+.limit-fill { height: 100%; border-radius: 5px; background: #30d158; transition: width 0.3s; }
+.limit-warn .limit-fill { background: #ffd60a; }
+.limit-over .limit-fill { background: #ff453a; }
+.limit-line { display: flex; justify-content: space-between; font-weight: 600; }
+.limit-pct { color: #8e8e93; font-weight: 400; }
+.limit-note { margin-top: 4px; font-size: 14px; color: #8e8e93; }
+.limit-warn .limit-note { color: #ffd60a; }
+.limit-over .limit-note { color: #ff453a; }
+
+/* ===== Цель (шаг 8) ===== */
+.goal-card { background: #1c1c1e; border-radius: 14px; padding: 12px 14px; }
+.goal-empty { display: flex; flex-direction: column; gap: 14px; padding: 16px 14px; }
+.goal-title { font-size: 17px; font-weight: 600; margin-top: 2px; }
+.goal-main { text-align: center; margin: 18px 0 14px; }
+.goal-norm { font-size: 30px; font-weight: 700; margin: 4px 0; }
+.goal-norm.minus, .minus { color: #ff453a; }
+.goal-today { text-align: left; margin-top: 14px; }
+.goal-breakdown { background: #2c2c2e; }
+.goal-breakdown .list-row + .list-row { border-top-color: #3a3a3c; }
+.goal-breakdown .list-row:last-child { font-weight: 600; }
+.planned-row { cursor: pointer; }
+.planned-row .muted { font-size: 13px; white-space: normal; }
+.planned-row .op-text { flex: 1; min-width: 0; }
+
+/* Шаг 11 (PWA): на iPhone статус-бар прозрачный — контент не заезжает под часы/«чёлку» */
+body { padding-top: calc(20px + env(safe-area-inset-top)); }

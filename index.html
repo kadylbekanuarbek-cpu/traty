@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Траты</title>
+  <!-- PWA (шаг 11) -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#000000">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Траты">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- Вкладки (шаг 5): видна только одна секция .tab -->
+  <section id="tab-cards" class="tab">
+    <h1>Траты</h1>
+    <div id="cards" class="wallet"></div>
+    <div id="card-details"></div>
+  </section>
+  <section id="tab-summary" class="tab" hidden>
+    <h1>Итоги</h1>
+    <div class="month-switch">
+      <button type="button" id="month-prev" class="icon-btn" aria-label="Предыдущий месяц">‹</button>
+      <div id="month-title" class="month-title"></div>
+      <button type="button" id="month-next" class="icon-btn" aria-label="Следующий месяц">›</button>
+    </div>
+    <div id="today-block" class="summary-today"></div>
+    <div class="summary-totals">
+      <div class="total-box"><div class="muted">Расходы</div><div id="sum-expense" class="total-value"></div></div>
+      <div class="total-box"><div class="muted">Доходы</div><div id="sum-income" class="total-value plus"></div></div>
+    </div>
+    <div id="limit-block" class="limit-block"></div>
+    <div id="chart-type" class="chips"></div>
+    <div id="donut" class="donut"></div>
+    <div id="chart-list" class="list-group"></div>
+  </section>
+  <section id="tab-goal" class="tab" hidden>
+    <h1>Цель</h1>
+    <div id="goal-block"></div>
+    <div class="section-title">Ожидаемые доходы</div>
+    <div id="planned-list" class="list-group"></div>
+  </section>
+  <section id="tab-settings" class="tab" hidden>
+    <h1>Настройки</h1>
+    <div class="section-title">Бюджет</div>
+    <div id="limit-settings" class="list-group"></div>
+    <div class="section-title">Категории расходов</div>
+    <div id="cat-expense" class="list-group"></div>
+    <div class="section-title">Категории доходов</div>
+    <div id="cat-income" class="list-group"></div>
+    <div class="section-title">Данные</div>
+    <div id="data-actions" class="list-group">
+      <div id="export-btn" class="list-row list-add">Экспорт в файл</div>
+      <div id="import-btn" class="list-row list-add">Импорт из файла</div>
+    </div>
+    <input type="file" id="import-file" accept=".json,application/json" hidden>
+    <div id="archive-block" hidden>
+      <div class="section-title">Удалённые карты</div>
+      <div id="archive-list" class="list-group"></div>
+    </div>
+    <p id="status" class="muted status">Приложение загружается…</p>
+  </section>
+
+  <nav id="tabbar" class="tabbar">
+    <button type="button" class="tab-btn" data-tab="cards"><span class="tab-icon">💳</span>Карты</button>
+    <button type="button" class="tab-btn" data-tab="summary"><span class="tab-icon">📊</span>Итоги</button>
+    <button type="button" class="tab-btn" data-tab="goal"><span class="tab-icon">🎯</span>Цель</button>
+    <button type="button" class="tab-btn" data-tab="settings"><span class="tab-icon">⚙️</span>Настройки</button>
+  </nav>
+
+  <div id="sheet-backdrop" class="backdrop"></div>
+  <div id="sheet" class="sheet">
+    <div class="sheet-grabber"></div>
+    <div class="sheet-header">
+      <h2 id="sheet-title">Новый счёт</h2>
+      <button id="sheet-close" class="icon-btn">✕</button>
+    </div>
+    <div id="sheet-body">
+      <div id="card-preview" class="card card-preview"></div>
+      <form id="card-form" class="form" novalidate>
+        <input id="f-name" class="field" placeholder="Название, например Kaspi Gold" maxlength="30" autocomplete="off">
+        <div id="f-bank" class="chips"></div>
+        <input id="f-number" class="field" placeholder="Номер карты" inputmode="numeric" autocomplete="off">
+        <input id="f-expiry" class="field" placeholder="ММ/ГГ" inputmode="numeric" maxlength="5" autocomplete="off">
+        <label class="color-row">Цвет карты <input type="color" id="f-color" value="#3A3A3C"></label>
+        <input id="f-balance" class="field" placeholder="Начальный баланс, ₸" inputmode="decimal" autocomplete="off">
+        <p id="form-error" class="form-error"></p>
+        <button type="submit" class="btn-primary">Сохранить</button>
+        <div id="edit-actions" class="edit-actions" hidden>
+          <button type="button" id="copy-number" class="btn-secondary">Скопировать номер</button>
+          <button type="button" id="delete-card" class="btn-danger">Удалить карту</button>
+        </div>
+      </form>
+    </div>
+    <!-- Режим «Операция» (шаг 4) -->
+    <div id="op-body" hidden>
+      <form id="op-form" class="form" novalidate>
+        <div id="op-type" class="chips"></div>
+        <input id="op-amount" class="field amount-field" placeholder="0 ₸" inputmode="decimal" autocomplete="off">
+        <div id="op-categories" class="cat-chips"></div>
+        <label class="select-row"><span id="op-card-label">Карта</span> <select id="op-card"></select></label>
+        <label id="op-to-row" class="select-row">На карту <select id="op-to-card"></select></label>
+        <label class="select-row">Дата <input type="date" id="op-date"></label>
+        <input id="op-note" class="field" placeholder="На что потрачено" maxlength="60" autocomplete="off">
+        <p id="op-error" class="form-error"></p>
+        <button type="submit" id="op-save" class="btn-primary">Сохранить</button>
+        <button type="button" id="op-delete" class="btn-danger" hidden>Удалить операцию</button>
+      </form>
+    </div>
+    <!-- Режим «Цель» (шаг 8) -->
+    <div id="goal-body" hidden>
+      <form id="goal-form" class="form" novalidate>
+        <input id="goal-amount" class="field amount-field" placeholder="Сколько накопить, ₸" inputmode="decimal" autocomplete="off">
+        <label class="select-row">К дате <input type="date" id="goal-date"></label>
+        <p id="goal-error" class="form-error"></p>
+        <button type="submit" class="btn-primary">Сохранить</button>
+        <button type="button" id="goal-delete" class="btn-danger" hidden>Удалить цель</button>
+      </form>
+    </div>
+    <!-- Режим «Ожидаемый доход» (шаг 8) -->
+    <div id="planned-body" hidden>
+      <form id="planned-form" class="form" novalidate>
+        <input id="pl-amount" class="field amount-field" placeholder="0 ₸" inputmode="decimal" autocomplete="off">
+        <label class="select-row">На карту <select id="pl-card"></select></label>
+        <label class="select-row">Когда <input type="date" id="pl-date"></label>
+        <input id="pl-note" class="field" placeholder="Например, зарплата" maxlength="60" autocomplete="off">
+        <p id="pl-error" class="form-error"></p>
+        <button type="submit" id="pl-save" class="btn-primary">Сохранить</button>
+        <button type="button" id="pl-delete" class="btn-danger" hidden>Удалить</button>
+      </form>
+    </div>
+  </div>
+  <button id="fab" class="fab" type="button" aria-label="Добавить операцию">+</button>
+  <script src="app.js"></script>
+</body>
+</html>
