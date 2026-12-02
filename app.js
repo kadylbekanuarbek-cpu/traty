@@ -766,6 +766,7 @@ document.getElementById('planned-form').addEventListener('submit', onPlannedForm
 document.getElementById('pl-delete').addEventListener('click', onDeletePlanned);
 
 document.getElementById('export-btn').addEventListener('click', exportData);
+document.getElementById('export-csv-btn').addEventListener('click', exportCsv);
 document.getElementById('import-btn').addEventListener('click', () => document.getElementById('import-file').click());
 document.getElementById('import-file').addEventListener('change', onImportFile);
 
@@ -1509,15 +1510,57 @@ function exportData() {
       delete card.numberMasked;   // при импорте определим заново по маске
     }
   }
-  const blob = new Blob([JSON.stringify(copy, null, 2)], { type: 'application/json' });
+  downloadFile(JSON.stringify(copy, null, 2), `traty-${todayISO()}.json`, 'application/json');
+}
+
+// Скачивание текста как файла (JSON и CSV)
+function downloadFile(text, fileName, type) {
+  const blob = new Blob([text], { type });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `traty-${todayISO()}.json`;
+  link.download = fileName;
   document.body.appendChild(link);
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// ===== Экспорт в Excel (CSV) — только для просмотра, обратно не импортируется =====
+// Под русский Excel: разделитель «;», копейки через запятую, UTF-8 с BOM.
+function csvCell(value) {
+  let text = String(value);
+  if (/^[=+\-@]/.test(text)) text = "'" + text;   // текст не должен стать формулой Excel
+  return /[;"\n\r]/.test(text) ? '"' + text.replace(/"/g, '""') + '"' : text;
+}
+
+// 150050 тиынов → "1500,50" (без пробелов, чтобы Excel понял как число)
+function tiynToCsvNumber(tiyn) {
+  const sign = tiyn < 0 ? '-' : '';
+  const abs = Math.abs(tiyn);
+  return sign + Math.floor(abs / 100) + ',' + String(abs % 100).padStart(2, '0');
+}
+
+function exportCsv() {
+  const cardName = id => data.cards.find(c => c.id === id)?.name ?? '';
+  const header = ['Дата', 'Тип', 'Сумма, ₸', 'Категория', 'Карта', 'На карту', 'Заметка'];
+  const rows = [...data.operations]
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map(op => {
+      const [y, m, d] = op.date.split('-');
+      const signed = op.type === 'expense' ? -op.amount : op.amount;   // расход — с минусом
+      return [
+        `${d}.${m}.${y}`,
+        OP_TYPES[op.type],
+        tiynToCsvNumber(signed),
+        csvCell(op.category || ''),
+        csvCell(cardName(op.cardId)),
+        csvCell(op.type === 'transfer' ? cardName(op.toCardId) : ''),
+        csvCell(op.note || '')
+      ].join(';');
+    });
+  const text = '\uFEFF' + [header.join(';'), ...rows].join('\r\n');
+  downloadFile(text, `traty-${todayISO()}.csv`, 'text/csv;charset=utf-8');
 }
 
 // Проверка содержимого файла. Возвращает текст ошибки или ''
